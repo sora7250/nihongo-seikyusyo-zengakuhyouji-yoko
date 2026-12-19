@@ -1,0 +1,1325 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>エディトリアル請求書メーカー | A4横向き・総額表示</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter + 4 selectable Japanese fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Serif+JP:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', '"Hiragino Sans"', '"Yu Gothic"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* 数値・金額の桁揃え */
+        .num-tabular {
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum";
+        }
+
+        /* 5つのソフトトーン・カラーテーマ定義（左サイドバーは約半分の淡さの上品なティント） */
+        :root, .theme-slate {
+            --sb-bg: #f1f5f9;          /* Slate 100 */
+            --sb-card: #ffffff;
+            --sb-border: #cbd5e1;      /* Slate 300 */
+            --sb-accent: #334155;      /* Slate 700 */
+            --sb-text: #0f172a;        /* Slate 900 */
+            --sb-muted: #475569;       /* Slate 600 */
+            --main-accent: #1e293b;    /* Slate 800 */
+            --main-soft: #f8fafc;
+        }
+        .theme-navy {
+            --sb-bg: #eff6ff;          /* Blue 50 */
+            --sb-card: #ffffff;
+            --sb-border: #bfdbfe;      /* Blue 200 */
+            --sb-accent: #1e40af;      /* Blue 800 */
+            --sb-text: #0f172a;
+            --sb-muted: #3b557a;
+            --main-accent: #1e3a8a;    /* Blue 900 */
+            --main-soft: #eff6ff;
+        }
+        .theme-emerald {
+            --sb-bg: #ecfdf5;          /* Emerald 50 */
+            --sb-card: #ffffff;
+            --sb-border: #a7f3d0;      /* Emerald 200 */
+            --sb-accent: #047857;      /* Emerald 700 */
+            --sb-text: #064e3b;        /* Emerald 900 */
+            --sb-muted: #2d6a57;
+            --main-accent: #065f46;    /* Emerald 800 */
+            --main-soft: #ecfdf5;
+        }
+        .theme-wine {
+            --sb-bg: #fff1f2;          /* Rose 50 */
+            --sb-card: #ffffff;
+            --sb-border: #fecdd3;      /* Rose 200 */
+            --sb-accent: #9f1239;      /* Rose 800 */
+            --sb-text: #4c0519;        /* Rose 950 */
+            --sb-muted: #7f2b42;
+            --main-accent: #881337;    /* Rose 900 */
+            --main-soft: #fff1f2;
+        }
+        .theme-bronze {
+            --sb-bg: #fefaf3;          /* Warm Amber/Bronze tint */
+            --sb-card: #ffffff;
+            --sb-border: #e7d5b8;
+            --sb-accent: #92400e;      /* Amber 800 */
+            --sb-text: #451a03;        /* Amber 950 */
+            --sb-muted: #785535;
+            --main-accent: #78350f;    /* Amber 900 */
+            --main-soft: #fffbeb;
+        }
+
+        .bg-sb { background-color: var(--sb-bg); }
+        .bg-sb-card { background-color: var(--sb-card); }
+        .border-sb { border-color: var(--sb-border); }
+        .text-sb-accent { color: var(--sb-accent); }
+        .text-sb-main { color: var(--sb-text); }
+        .text-sb-muted { color: var(--sb-muted); }
+        .text-main-accent { color: var(--main-accent); }
+        .bg-main-soft { background-color: var(--main-soft); }
+        .border-main-accent { border-color: var(--main-accent); }
+
+        /* 4つの選択可能フォント */
+        .font-noto-sans { font-family: "Inter", "Noto Sans JP", "Hiragino Sans", sans-serif; }
+        .font-noto-serif { font-family: "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif; }
+        .font-zen-kaku { font-family: "Zen Kaku Gothic New", "Noto Sans JP", sans-serif; }
+        .font-m-plus { font-family: "M PLUS Rounded 1c", "Noto Sans JP", sans-serif; }
+
+        /* 厳密なA4横向きサイズ (297mm × 210mm) */
+        .a4-landscape {
+            width: 297mm;
+            height: 210mm;
+            background: #ffffff;
+            display: flex;
+            flex-direction: row;
+            box-shadow: 0 20px 42px -12px rgba(15, 23, 42, 0.2), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+            box-sizing: border-box;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 印刷・PDF出力専用CSS (@media print) */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 0;
+            }
+            html, body {
+                width: 297mm !important;
+                height: 210mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            main {
+                display: block !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+            #preview-wrapper {
+                display: block !important;
+                width: 297mm !important;
+                height: 210mm !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+            }
+            #preview-scroll-area {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+            #preview-scale-container {
+                transform: none !important;
+                margin: 0 !important;
+                width: 297mm !important;
+                height: 210mm !important;
+            }
+            .a4-landscape {
+                box-shadow: none !important;
+                width: 297mm !important;
+                height: 210mm !important;
+                margin: 0 !important;
+                page-break-after: avoid;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-200 text-slate-800 font-sans h-screen flex flex-col overflow-hidden">
+
+    <!-- トップナビゲーション（印刷時非表示） -->
+    <header class="no-print bg-white border-b border-slate-300 px-4 py-2 flex items-center justify-between shrink-0 z-20 shadow-sm">
+        <div class="flex items-center gap-2.5">
+            <div class="bg-slate-900 text-white p-1.5 rounded-md shadow-sm">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-slate-900 text-sm leading-tight tracking-tight">エディトリアル請求書メーカー</h1>
+                <p class="text-[10.5px] text-slate-500 hidden sm:block">A4横向き・2カラム・総額表示（税込）・割引対応</p>
+            </div>
+        </div>
+
+        <!-- モバイル用タブ切り替え -->
+        <div class="flex lg:hidden bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button onclick="switchMobileTab('edit')" id="tab-edit" class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition">
+                編集
+            </button>
+            <button onclick="switchMobileTab('preview')" id="tab-preview" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 transition">
+                プレビュー
+            </button>
+        </div>
+
+        <!-- データ管理アクション -->
+        <div class="flex items-center gap-2">
+            <button onclick="exportJSON()" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition" title="JSON形式でバックアップ保存">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span class="hidden md:inline">JSON保存</span>
+            </button>
+            <label class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition cursor-pointer" title="JSONファイルを読込">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span class="hidden md:inline">JSON読込</span>
+                <input type="file" id="json-import" accept=".json" class="hidden" onchange="importJSON(event)">
+            </label>
+            <button onclick="openResetModal()" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-md hover:bg-red-50 transition" title="初期データにリセット">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">リセット</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインワークスペース -->
+    <main class="flex-1 flex overflow-hidden relative">
+
+        <!-- 左側：編集パネル (~380px-420px) -->
+        <aside id="editor-panel" class="no-print w-full lg:w-[400px] xl:w-[416px] bg-slate-50 border-r border-slate-300 h-full overflow-y-auto shrink-0 p-3.5 space-y-3.5">
+
+            <!-- 自動保存ステータス -->
+            <div class="flex items-center justify-between px-1 text-[11px] text-slate-500">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span id="save-status">自動保存有効</span>
+                </div>
+                <span class="text-[10.5px] text-slate-400">A4 横向き (297×210mm)</span>
+            </div>
+
+            <!-- 1. デザイン・フォント設定 -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-3">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 pb-1.5 border-b border-slate-100">
+                    <i data-lucide="palette" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>デザイン・フォント設定</span>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1.5">カラーテーマ（左サイドバー淡色）</label>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button onclick="setTheme('slate')" class="theme-btn flex flex-col items-center gap-1 p-1.5 rounded-md border border-slate-200 hover:bg-slate-50 transition" data-theme="slate">
+                            <span class="w-5 h-5 rounded-full bg-slate-200 border border-slate-400"></span>
+                            <span class="text-[10px] font-medium text-slate-700">スレート</span>
+                        </button>
+                        <button onclick="setTheme('navy')" class="theme-btn flex flex-col items-center gap-1 p-1.5 rounded-md border border-slate-200 hover:bg-slate-50 transition" data-theme="navy">
+                            <span class="w-5 h-5 rounded-full bg-blue-100 border border-blue-400"></span>
+                            <span class="text-[10px] font-medium text-slate-700">ネイビー</span>
+                        </button>
+                        <button onclick="setTheme('emerald')" class="theme-btn flex flex-col items-center gap-1 p-1.5 rounded-md border border-slate-200 hover:bg-slate-50 transition" data-theme="emerald">
+                            <span class="w-5 h-5 rounded-full bg-emerald-100 border border-emerald-400"></span>
+                            <span class="text-[10px] font-medium text-slate-700">エメラルド</span>
+                        </button>
+                        <button onclick="setTheme('wine')" class="theme-btn flex flex-col items-center gap-1 p-1.5 rounded-md border border-slate-200 hover:bg-slate-50 transition" data-theme="wine">
+                            <span class="w-5 h-5 rounded-full bg-rose-100 border border-rose-400"></span>
+                            <span class="text-[10px] font-medium text-slate-700">ワイン</span>
+                        </button>
+                        <button onclick="setTheme('bronze')" class="theme-btn flex flex-col items-center gap-1 p-1.5 rounded-md border border-slate-200 hover:bg-slate-50 transition" data-theme="bronze">
+                            <span class="w-5 h-5 rounded-full bg-amber-100 border border-amber-400"></span>
+                            <span class="text-[10px] font-medium text-slate-700">ブロンズ</span>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">書体（フォント）</label>
+                    <select id="font-selector" onchange="setFont(this.value)" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:ring-2 focus:ring-slate-400 outline-none">
+                        <option value="noto-sans">モダン・ゴシック (Noto Sans JP)</option>
+                        <option value="noto-serif">フォーマル・明朝 (Noto Serif JP)</option>
+                        <option value="zen-kaku">シャープ・角ゴシック (Zen Kaku Gothic New)</option>
+                        <option value="m-plus">ソフト・丸ゴシック (M PLUS Rounded 1c)</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- 2. 基本情報 -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-2.5">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 pb-1.5 border-b border-slate-100">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>基本情報</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-medium text-slate-600">請求書番号</label>
+                            <button onclick="autoGenerateNumber()" class="text-[10px] text-blue-700 hover:underline font-semibold">自動採番</button>
+                        </div>
+                        <input type="text" data-bind="invoiceNumber" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none num-tabular">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">タイトル（日本語）</label>
+                        <input type="text" data-bind="titleJa" placeholder="請求書" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">発行日</label>
+                        <input type="date" data-bind="issueDate" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none num-tabular">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">お支払期限</label>
+                        <input type="date" data-bind="dueDate" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none num-tabular">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">件名</label>
+                    <input type="text" data-bind="subject" placeholder="例：ブランドサイト制作・運用費用" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                </div>
+            </section>
+
+            <!-- 3. 請求先（宛先） -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-2.5">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 pb-1.5 border-b border-slate-100">
+                    <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>請求先（宛先）</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="col-span-2">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">会社名 / 氏名</label>
+                        <input type="text" data-bind="client.name" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">敬称</label>
+                        <select data-bind="client.honorific" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:ring-2 focus:ring-slate-400 outline-none">
+                            <option value="御中">御中</option>
+                            <option value="様">様</option>
+                            <option value="">なし</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">部署・担当者名（任意）</label>
+                    <input type="text" data-bind="client.department" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">住所（任意）</label>
+                    <input type="text" data-bind="client.address" placeholder="〒100-0001 東京都千代田区..." class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                </div>
+            </section>
+
+            <!-- 4. 請求元（発行元） -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-2.5">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 pb-1.5 border-b border-slate-100">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>請求元（発行元）</span>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">事業者名</label>
+                    <input type="text" data-bind="sender.name" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-[11px] font-medium text-slate-600">適格請求書登録番号（任意）</label>
+                        <label class="flex items-center gap-1 text-[10.5px] text-slate-600 cursor-pointer">
+                            <input type="checkbox" data-bind="sender.showRegNo" class="rounded text-slate-800">
+                            <span>表示</span>
+                        </label>
+                    </div>
+                    <input type="text" data-bind="sender.regNo" placeholder="T1234567890123" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none num-tabular">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">住所</label>
+                    <input type="text" data-bind="sender.address" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">電話番号</label>
+                        <input type="text" data-bind="sender.phone" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none num-tabular">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">メールアドレス</label>
+                        <input type="email" data-bind="sender.email" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. 明細行（購入品一覧・税込） -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                        <i data-lucide="list" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span>明細行（購入品一覧・税込）</span>
+                    </div>
+                    <button onclick="addItem()" class="flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-slate-800 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200 transition">
+                        <i data-lucide="plus" class="w-3 h-3"></i>
+                        <span>行を追加</span>
+                    </button>
+                </div>
+                <div id="items-editor-list" class="space-y-2">
+                    <!-- JSで動的生成 -->
+                </div>
+            </section>
+
+            <!-- 6. 割引・源泉徴収税 -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-3">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 pb-1.5 border-b border-slate-100">
+                    <i data-lucide="percent" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>割引・源泉徴収税</span>
+                </div>
+
+                <!-- 任意割引 -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-slate-700">任意割引を適用</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" data-bind="discount.enabled" class="sr-only peer">
+                            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                    </div>
+                    <div id="discount-editor-body" class="space-y-2 pt-2 border-t border-slate-100">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">割引ラベル名</label>
+                            <input type="text" data-bind="discount.label" placeholder="例：リピート割引" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-emerald-400 outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">割引タイプ</label>
+                                <select data-bind="discount.type" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:ring-2 focus:ring-emerald-400 outline-none">
+                                    <option value="fixed">固定金額割引 (¥)</option>
+                                    <option value="percent">パーセント割引 (%)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1" id="discount-value-label">割引額 (¥)</label>
+                                <input type="number" min="0" step="any" data-bind="discount.value" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md text-right num-tabular focus:ring-2 focus:ring-emerald-400 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 源泉徴収税 -->
+                <div class="pt-2 border-t border-slate-100">
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">源泉徴収税（割引後金額に適用）</label>
+                    <select data-bind="withholdingTax.mode" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:ring-2 focus:ring-slate-400 outline-none">
+                        <option value="none">なし</option>
+                        <option value="10.21">10.21%</option>
+                        <option value="20.42">20.42%</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- 7. お支払い方法・振込先・備考 -->
+            <section class="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm space-y-2.5">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 pb-1.5 border-b border-slate-100">
+                    <i data-lucide="credit-card" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>お支払い方法・振込先・備考</span>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">支払方法</label>
+                    <input type="text" data-bind="paymentMethod" list="payment-methods" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none">
+                    <datalist id="payment-methods">
+                        <option value="銀行振込">
+                        <option value="クレジットカード">
+                        <option value="現金">
+                        <option value="口座振替">
+                    </datalist>
+                </div>
+                <div class="space-y-2 pt-1.5 border-t border-slate-100">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">銀行名</label>
+                            <input type="text" data-bind="bank.name" placeholder="〇〇銀行" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">支店名</label>
+                            <input type="text" data-bind="bank.branch" placeholder="〇〇支店" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">口座種別</label>
+                            <select data-bind="bank.accountType" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white outline-none">
+                                <option value="普通">普通</option>
+                                <option value="当座">当座</option>
+                            </select>
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">口座番号</label>
+                            <input type="text" data-bind="bank.accountNumber" placeholder="1234567" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md num-tabular outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">口座名義</label>
+                        <input type="text" data-bind="bank.accountHolder" placeholder="カ）サンプル" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">備考</label>
+                    <textarea data-bind="notes" rows="3" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-2 focus:ring-slate-400 outline-none resize-y"></textarea>
+                </div>
+            </section>
+
+            <!-- モバイル用JSON操作 -->
+            <div class="flex sm:hidden gap-2">
+                <button onclick="exportJSON()" class="flex-1 flex items-center justify-center gap-1 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON保存
+                </button>
+                <label class="flex-1 flex items-center justify-center gap-1 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> JSON読込
+                    <input type="file" accept=".json" class="hidden" onchange="importJSON(event)">
+                </label>
+            </div>
+            <div class="h-4"></div>
+        </aside>
+
+        <!-- 右側：ライブプレビューキャンバス -->
+        <section id="preview-wrapper" class="hidden lg:flex flex-1 h-full flex-col bg-slate-300/75 overflow-hidden">
+            <!-- スティッキーズームツールバー（印刷時非表示） -->
+            <div class="no-print sticky top-0 bg-white/95 backdrop-blur border-b border-slate-300 px-3.5 py-1.5 flex items-center justify-between shrink-0 z-10 shadow-xs">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                    <i data-lucide="eye" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>プレビュー (A4横向き 297×210mm)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="changeZoom(-0.1)" class="p-1 text-slate-700 hover:bg-slate-200 rounded transition" title="縮小">
+                        <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <span id="zoom-level-text" class="text-[11px] font-bold text-slate-800 num-tabular w-11 text-center">100%</span>
+                    <button onclick="changeZoom(0.1)" class="p-1 text-slate-700 hover:bg-slate-200 rounded transition" title="拡大">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <div class="w-px h-4 bg-slate-300 mx-0.5"></div>
+                    <button onclick="setZoomMode('fit')" id="btn-zoom-fit" class="px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-800 text-white transition">幅に合わせる</button>
+                    <button onclick="setZoomMode('100')" id="btn-zoom-100" class="px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition">100%</button>
+                    <div class="w-px h-4 bg-slate-300 mx-0.5"></div>
+                    <button onclick="printInvoice()" class="flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-md shadow-xs transition">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>PDF保存・印刷</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- スクロール領域 -->
+            <div id="preview-scroll-area" class="flex-1 w-full overflow-auto flex justify-center items-start p-4">
+                <div id="preview-scale-container" class="origin-top transition-transform duration-150">
+
+                    <!-- ========== A4横向き用紙本体 (297mm × 210mm) ========== -->
+                    <div id="invoice-sheet" class="a4-landscape theme-slate font-noto-sans">
+
+                        <!-- 左サイドバー (~28%幅 = 83mm) : 淡く上品なソフトトーン -->
+                        <div class="w-[83mm] h-full bg-sb text-sb-main p-6.5 px-6 py-7 flex flex-col justify-between shrink-0 border-r border-sb">
+                            <!-- 上部：タイトル・番号・日付・総額ハイライト -->
+                            <div class="space-y-5">
+                                <div class="border-b border-sb pb-3.5">
+                                    <div class="text-[9.5px] font-bold tracking-[0.26em] text-sb-accent uppercase mb-1">INVOICE</div>
+                                    <h2 id="prev-title-ja" class="text-[22px] font-bold tracking-[0.16em] text-sb-main leading-none">請求書</h2>
+                                </div>
+
+                                <div class="space-y-2 text-[10px]">
+                                    <div class="flex justify-between items-center gap-2">
+                                        <span class="text-sb-muted font-medium">請求書番号</span>
+                                        <span id="prev-invoice-number" class="font-semibold text-sb-main num-tabular text-right"></span>
+                                    </div>
+                                    <div class="flex justify-between items-center gap-2">
+                                        <span class="text-sb-muted font-medium">発行日</span>
+                                        <span id="prev-issue-date" class="font-medium text-sb-main num-tabular text-right"></span>
+                                    </div>
+                                    <div class="flex justify-between items-center gap-2 pt-1.5 border-t border-sb">
+                                        <span class="text-sb-muted font-medium">お支払期限</span>
+                                        <span id="prev-due-date" class="font-bold text-sb-accent num-tabular text-right"></span>
+                                    </div>
+                                </div>
+
+                                <!-- ご請求金額（税込合計）ハイライトボックス -->
+                                <div class="bg-sb-card border border-sb border-l-4 border-l-[var(--sb-accent)] rounded-md p-3.5 shadow-xs">
+                                    <div id="prev-hero-label" class="text-[9.5px] font-semibold tracking-wider text-sb-muted mb-1">ご請求金額（税込合計）</div>
+                                    <div id="prev-hero-total" class="text-[23px] font-extrabold text-sb-main num-tabular tracking-tight leading-none">¥0</div>
+                                </div>
+                            </div>
+
+                            <!-- 下部：発行元情報 & お支払先・振込先情報 -->
+                            <div class="space-y-4">
+                                <div class="border-t border-sb pt-3.5 space-y-1 text-[9.5px] text-sb-muted leading-relaxed">
+                                    <div id="prev-sender-name" class="text-[12px] font-bold text-sb-main leading-snug mb-1"></div>
+                                    <div id="prev-sender-reg" class="text-sb-accent font-semibold num-tabular"></div>
+                                    <div id="prev-sender-address"></div>
+                                    <div id="prev-sender-phone" class="num-tabular"></div>
+                                    <div id="prev-sender-email" class="break-all"></div>
+                                </div>
+
+                                <div class="bg-sb-card border border-sb rounded-md p-3 text-[9.5px] space-y-1.5">
+                                    <div class="flex justify-between items-center border-b border-sb pb-1">
+                                        <span class="text-sb-muted font-semibold tracking-wider">お支払方法</span>
+                                        <span id="prev-payment-method" class="font-bold text-sb-accent"></span>
+                                    </div>
+                                    <div id="prev-bank-details" class="text-sb-main leading-relaxed"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 右メインエリア (~72%幅) : クリーンな白背景 -->
+                        <div class="flex-1 h-full bg-white px-9 py-7 flex flex-col justify-between min-w-0">
+
+                            <!-- 上部：宛先・件名・明細テーブル -->
+                            <div>
+                                <!-- 宛先 & 件名 -->
+                                <div class="border-b-2 border-main-accent pb-3.5 mb-6 flex justify-between items-end gap-6">
+                                    <div class="min-w-0">
+                                        <div class="text-[9px] font-bold tracking-[0.2em] text-slate-400 uppercase mb-1">BILL TO / ご請求先</div>
+                                        <div class="text-[19px] font-bold text-slate-900 leading-tight tracking-tight">
+                                            <span id="prev-client-name"></span>
+                                            <span id="prev-client-honorific" class="text-[13.5px] font-medium ml-1.5 text-slate-700"></span>
+                                        </div>
+                                        <div id="prev-client-department" class="text-[11px] font-medium text-slate-700 mt-1"></div>
+                                        <div id="prev-client-address" class="text-[10px] text-slate-500 mt-0.5"></div>
+                                    </div>
+                                    <div id="prev-subject-block" class="text-right max-w-[44%] shrink-0">
+                                        <div class="text-[9px] font-bold tracking-[0.18em] text-slate-400 uppercase mb-0.5">SUBJECT / 件名</div>
+                                        <div id="prev-subject" class="text-[12px] font-semibold text-main-accent leading-snug"></div>
+                                    </div>
+                                </div>
+
+                                <!-- 明細テーブル（税率なし・総額表示） -->
+                                <table class="w-full border-collapse text-[11px] table-fixed">
+                                    <thead>
+                                        <tr class="border-b-2 border-slate-800 text-slate-700 bg-slate-50">
+                                            <th class="py-2.5 pl-2.5 pr-3 text-left font-bold tracking-wider w-[48%]">品名・摘要</th>
+                                            <th class="py-2.5 px-2 text-right font-bold tracking-wider w-[11%]">数量</th>
+                                            <th class="py-2.5 px-2 text-center font-bold tracking-wider w-[9%]">単位</th>
+                                            <th class="py-2.5 px-2 text-right font-bold tracking-wider w-[15%]">単価（税込）</th>
+                                            <th class="py-2.5 pl-2 pr-2.5 text-right font-bold tracking-wider w-[17%]">金額（税込）</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="prev-items-tbody" class="divide-y divide-slate-200 border-b border-slate-300">
+                                        <!-- JSで描画 -->
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- 下部：備考（左） & 集計ブロック（右） -->
+                            <div class="pt-4 border-t border-slate-200 flex justify-between items-end gap-8">
+                                <!-- 備考・総額表示注記 -->
+                                <div class="flex-1 min-w-0 space-y-2">
+                                    <div id="prev-notes-wrapper" class="bg-slate-50 border border-slate-200 rounded-md p-3">
+                                        <div class="text-[9.5px] font-bold text-slate-500 tracking-wider mb-1">備考</div>
+                                        <div id="prev-notes" class="text-[10px] text-slate-700 whitespace-pre-wrap leading-relaxed"></div>
+                                    </div>
+                                    <p class="text-[9.5px] text-slate-500">※上記金額は消費税を含んだ総額表示です。</p>
+                                </div>
+
+                                <!-- 集計テーブル -->
+                                <div class="w-[40%] shrink-0">
+                                    <table class="w-full text-[11px] border-collapse">
+                                        <tr>
+                                            <td class="py-1.5 text-slate-600 font-medium">小計（税込）</td>
+                                            <td id="prev-subtotal" class="py-1.5 text-right font-semibold text-slate-800 num-tabular">¥0</td>
+                                        </tr>
+                                        <tr id="prev-discount-row" class="hidden">
+                                            <td id="prev-discount-label" class="py-1.5 text-emerald-700 font-medium">割引</td>
+                                            <td id="prev-discount-amount" class="py-1.5 text-right font-semibold text-emerald-700 num-tabular">-¥0</td>
+                                        </tr>
+                                        <tr id="prev-withholding-row" class="hidden">
+                                            <td id="prev-withholding-label" class="py-1.5 text-amber-800 font-medium">源泉徴収税</td>
+                                            <td id="prev-withholding-amount" class="py-1.5 text-right font-semibold text-amber-800 num-tabular">-¥0</td>
+                                        </tr>
+                                        <tr class="border-t-2 border-main-accent bg-main-soft">
+                                            <td id="prev-total-label" class="py-2.5 pl-2 font-bold text-main-accent text-[11.5px]">ご請求金額（税込合計）</td>
+                                            <td id="prev-total-amount" class="py-2.5 pr-2 text-right font-extrabold text-main-accent text-[16.5px] num-tabular">¥0</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+                    <!-- ========== A4横向き用紙ここまで ========== -->
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- リセット確認モーダル -->
+    <div id="reset-modal" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-slate-200">
+            <div class="flex items-center gap-2.5 text-red-600 mb-2.5">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                <h3 class="font-bold text-sm">入力データをリセットしますか？</h3>
+            </div>
+            <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+                現在の請求書データはすべて初期のサンプルデータに戻ります。必要に応じて先に「JSON保存」でバックアップを行ってください。
+            </p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeResetModal()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md">キャンセル</button>
+                <button onclick="confirmReset()" class="px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-md">リセットする</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-2 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg"></span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 初期データ・定数
+        // ==========================================
+        const STORAGE_KEY = 'editorial_invoice_maker_v2';
+
+        function getTodayISO() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getEndOfNextMonthISO() {
+            const d = new Date();
+            d.setMonth(d.getMonth() + 2, 0);
+            return d.toISOString().split('T')[0];
+        }
+
+        const defaultData = {
+            theme: 'slate',
+            font: 'noto-sans',
+            titleJa: '請求書',
+            invoiceNumber: 'INV-2026-1201',
+            issueDate: getTodayISO(),
+            dueDate: getEndOfNextMonthISO(),
+            subject: 'ブランドサイト刷新・エディトリアルデザイン一式',
+            client: {
+                name: '株式会社モダンプレス',
+                honorific: '御中',
+                department: 'デジタル編集部 高橋 美咲 様',
+                address: '〒107-0062 東京都港区南青山3-1-1'
+            },
+            sender: {
+                name: 'スタジオ・アーツ株式会社',
+                regNo: 'T9876543210123',
+                showRegNo: true,
+                address: '〒150-0001 東京都渋谷区神宮前4-2-10',
+                phone: '03-9876-5432',
+                email: 'hello@studio-arts.example.jp'
+            },
+            items: [
+                { id: 1, name: 'アートディレクション・構成設計', qty: 1, unit: '式', price: 165000 },
+                { id: 2, name: 'エディトリアルWebデザイン制作', qty: 1, unit: '式', price: 242000 },
+                { id: 3, name: 'フロントエンド実装（レスポンシブ）', qty: 1, unit: '式', price: 132000 },
+                { id: 4, name: '公開後コンテンツ更新サポート', qty: 2, unit: 'ヶ月', price: 16500 }
+            ],
+            discount: {
+                enabled: true,
+                label: 'リピート割引',
+                type: 'fixed',
+                value: 22000
+            },
+            withholdingTax: {
+                mode: 'none'
+            },
+            paymentMethod: '銀行振込',
+            bank: {
+                name: '三井住友銀行',
+                branch: '青山支店',
+                accountType: '普通',
+                accountNumber: '1234567',
+                accountHolder: 'カ）スタジオアーツ'
+            },
+            notes: '※お振込手数料は貴社にてご負担くださいますようお願い申し上げます。\n※ご不明な点がございましたら、上記連絡先までお気軽にお問い合わせください。'
+        };
+
+        let invoiceData = JSON.parse(JSON.stringify(defaultData));
+        let zoomMode = 'fit'; // 'fit' | '100' | 'custom'
+        let currentZoom = 1.0;
+
+        // ==========================================
+        // ユーティリティ関数
+        // ==========================================
+        function formatYen(num) {
+            return '¥' + Math.round(num).toLocaleString('ja-JP');
+        }
+
+        function formatDateJP(isoStr) {
+            if (!isoStr) return '';
+            const parts = isoStr.split('-');
+            if (parts.length !== 3) return isoStr;
+            return `${parts[0]}年${parseInt(parts[1], 10)}月${parseInt(parts[2], 10)}日`;
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2400);
+        }
+
+        function getNestedValue(obj, path) {
+            return path.split('.').reduce((acc, part) => acc && acc[part], obj);
+        }
+
+        function setNestedValue(obj, path, value) {
+            const parts = path.split('.');
+            const last = parts.pop();
+            const target = parts.reduce((acc, part) => {
+                if (!acc[part]) acc[part] = {};
+                return acc[part];
+            }, obj);
+            target[last] = value;
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(invoiceData));
+                const now = new Date();
+                document.getElementById('save-status').textContent =
+                    `自動保存済 (${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')})`;
+            } catch (e) {
+                console.warn('localStorage save failed:', e);
+            }
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    invoiceData = Object.assign(JSON.parse(JSON.stringify(defaultData)), parsed);
+                }
+            } catch (e) {
+                console.warn('localStorage load failed:', e);
+            }
+        }
+
+        // ==========================================
+        // テーマ & フォント切り替え
+        // ==========================================
+        function setTheme(themeName) {
+            invoiceData.theme = themeName;
+            const sheet = document.getElementById('invoice-sheet');
+            sheet.classList.remove('theme-slate', 'theme-navy', 'theme-emerald', 'theme-wine', 'theme-bronze');
+            sheet.classList.add(`theme-${themeName}`);
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.dataset.theme === themeName) {
+                    btn.classList.add('ring-2', 'ring-slate-800', 'bg-slate-50');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-slate-800', 'bg-slate-50');
+                }
+            });
+            saveToStorage();
+        }
+
+        function setFont(fontKey) {
+            invoiceData.font = fontKey;
+            const sheet = document.getElementById('invoice-sheet');
+            sheet.classList.remove('font-noto-sans', 'font-noto-serif', 'font-zen-kaku', 'font-m-plus');
+            sheet.classList.add(`font-${fontKey}`);
+            const sel = document.getElementById('font-selector');
+            if (sel) sel.value = fontKey;
+            saveToStorage();
+        }
+
+        // ==========================================
+        // 請求書番号 自動採番
+        // ==========================================
+        function autoGenerateNumber() {
+            const d = new Date();
+            const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const seq = String(Math.floor(Math.random() * 900) + 100);
+            invoiceData.invoiceNumber = `INV-${ym}-${seq}`;
+            syncInputsFromData();
+            renderPreview();
+            saveToStorage();
+            showToast('新しい請求書番号を採番しました');
+        }
+
+        // ==========================================
+        // フォーム双方向バインディング
+        // ==========================================
+        function syncInputsFromData() {
+            document.querySelectorAll('[data-bind]').forEach(el => {
+                const val = getNestedValue(invoiceData, el.dataset.bind);
+                if (el.type === 'checkbox') {
+                    el.checked = Boolean(val);
+                } else {
+                    el.value = val ?? '';
+                }
+            });
+            updateDiscountEditorUI();
+        }
+
+        function updateDiscountEditorUI() {
+            const body = document.getElementById('discount-editor-body');
+            if (body) {
+                body.style.display = invoiceData.discount.enabled ? 'block' : 'none';
+            }
+            const label = document.getElementById('discount-value-label');
+            if (label) {
+                label.textContent = invoiceData.discount.type === 'percent' ? '割引率 (%)' : '割引額 (¥)';
+            }
+        }
+
+        function bindFormEvents() {
+            document.querySelectorAll('[data-bind]').forEach(el => {
+                const ev = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+                el.addEventListener(ev, () => {
+                    const val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? (parseFloat(el.value) || 0) : el.value);
+                    setNestedValue(invoiceData, el.dataset.bind, val);
+                    updateDiscountEditorUI();
+                    renderPreview();
+                    saveToStorage();
+                });
+            });
+        }
+
+        // ==========================================
+        // 明細行（購入品一覧）エディタ
+        // ==========================================
+        function renderItemsEditor() {
+            const container = document.getElementById('items-editor-list');
+            container.innerHTML = '';
+
+            invoiceData.items.forEach((item, index) => {
+                const rowAmt = Math.round((Number(item.qty) || 0) * (Number(item.price) || 0));
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 p-2.5 rounded-md border border-slate-200 space-y-2';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-slate-400 num-tabular">#${index + 1}</span>
+                        <div class="flex items-center gap-0.5">
+                            <span class="text-[10.5px] font-semibold text-slate-600 num-tabular mr-2">${formatYen(rowAmt)}</span>
+                            <button onclick="moveItem(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 rounded hover:bg-white" title="上へ">
+                                <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="moveItem(${index}, 1)" ${index === invoiceData.items.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 rounded hover:bg-white" title="下へ">
+                                <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="removeItem(${index})" class="p-1 text-red-400 hover:text-red-600 rounded hover:bg-red-50 ml-0.5" title="削除">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <input type="text" value="${escapeHtml(item.name)}" oninput="updateItem(${index}, 'name', this.value)" placeholder="品名・摘要" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:ring-1 focus:ring-slate-400 outline-none">
+                    <div class="grid grid-cols-12 gap-1.5">
+                        <div class="col-span-3">
+                            <label class="block text-[10px] text-slate-500 mb-0.5">数量</label>
+                            <input type="number" step="any" value="${item.qty}" oninput="updateItem(${index}, 'qty', parseFloat(this.value) || 0)" class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-md text-right num-tabular outline-none">
+                        </div>
+                        <div class="col-span-3">
+                            <label class="block text-[10px] text-slate-500 mb-0.5">単位</label>
+                            <input type="text" value="${escapeHtml(item.unit)}" oninput="updateItem(${index}, 'unit', this.value)" placeholder="式" class="w-full px-1.5 py-1 text-xs bg-white border border-slate-300 rounded-md text-center outline-none">
+                        </div>
+                        <div class="col-span-6">
+                            <label class="block text-[10px] text-slate-500 mb-0.5">単価（税込）</label>
+                            <input type="number" value="${item.price}" oninput="updateItem(${index}, 'price', parseFloat(this.value) || 0)" class="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-md text-right num-tabular outline-none">
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function addItem() {
+            invoiceData.items.push({ id: Date.now(), name: '', qty: 1, unit: '式', price: 0 });
+            renderItemsEditor();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function removeItem(index) {
+            invoiceData.items.splice(index, 1);
+            renderItemsEditor();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function moveItem(index, dir) {
+            const target = index + dir;
+            if (target < 0 || target >= invoiceData.items.length) return;
+            const tmp = invoiceData.items[index];
+            invoiceData.items[index] = invoiceData.items[target];
+            invoiceData.items[target] = tmp;
+            renderItemsEditor();
+            renderPreview();
+            saveToStorage();
+        }
+
+        function updateItem(index, field, value) {
+            invoiceData.items[index][field] = value;
+            renderPreview();
+            saveToStorage();
+        }
+
+        // ==========================================
+        // プレビュー描画 & 自動計算
+        // ==========================================
+        function renderPreview() {
+            // 基本情報
+            document.getElementById('prev-title-ja').textContent = invoiceData.titleJa || '請求書';
+            document.getElementById('prev-invoice-number').textContent = invoiceData.invoiceNumber || '-';
+            document.getElementById('prev-issue-date').textContent = formatDateJP(invoiceData.issueDate);
+            document.getElementById('prev-due-date').textContent = formatDateJP(invoiceData.dueDate) || '-';
+
+            // 宛先
+            document.getElementById('prev-client-name').textContent = invoiceData.client.name || '';
+            document.getElementById('prev-client-honorific').textContent = invoiceData.client.honorific || '';
+            const cDept = document.getElementById('prev-client-department');
+            cDept.textContent = invoiceData.client.department || '';
+            cDept.style.display = invoiceData.client.department ? 'block' : 'none';
+            const cAddr = document.getElementById('prev-client-address');
+            cAddr.textContent = invoiceData.client.address || '';
+            cAddr.style.display = invoiceData.client.address ? 'block' : 'none';
+
+            // 件名
+            const subjBlock = document.getElementById('prev-subject-block');
+            if (invoiceData.subject && invoiceData.subject.trim()) {
+                subjBlock.style.display = 'block';
+                document.getElementById('prev-subject').textContent = invoiceData.subject;
+            } else {
+                subjBlock.style.display = 'none';
+            }
+
+            // 発行元
+            document.getElementById('prev-sender-name').textContent = invoiceData.sender.name || '';
+            const regEl = document.getElementById('prev-sender-reg');
+            if (invoiceData.sender.showRegNo && invoiceData.sender.regNo) {
+                regEl.textContent = `登録番号: ${invoiceData.sender.regNo}`;
+                regEl.style.display = 'block';
+            } else {
+                regEl.style.display = 'none';
+            }
+            const sAddr = document.getElementById('prev-sender-address');
+            sAddr.textContent = invoiceData.sender.address || '';
+            sAddr.style.display = invoiceData.sender.address ? 'block' : 'none';
+            const sPhone = document.getElementById('prev-sender-phone');
+            sPhone.textContent = invoiceData.sender.phone ? `TEL: ${invoiceData.sender.phone}` : '';
+            sPhone.style.display = invoiceData.sender.phone ? 'block' : 'none';
+            const sEmail = document.getElementById('prev-sender-email');
+            sEmail.textContent = invoiceData.sender.email || '';
+            sEmail.style.display = invoiceData.sender.email ? 'block' : 'none';
+
+            // 明細テーブル（税込）
+            const tbody = document.getElementById('prev-items-tbody');
+            tbody.innerHTML = '';
+            let subtotal = 0;
+
+            invoiceData.items.forEach(item => {
+                const amount = Math.round((Number(item.qty) || 0) * (Number(item.price) || 0));
+                subtotal += amount;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2.5 pl-2.5 pr-3 text-slate-800 break-words leading-snug">${escapeHtml(item.name)}</td>
+                    <td class="py-2.5 px-2 text-right num-tabular text-slate-700">${item.qty}</td>
+                    <td class="py-2.5 px-2 text-center text-slate-600">${escapeHtml(item.unit)}</td>
+                    <td class="py-2.5 px-2 text-right num-tabular text-slate-700">${formatYen(item.price)}</td>
+                    <td class="py-2.5 pl-2 pr-2.5 text-right num-tabular font-semibold text-slate-900">${formatYen(amount)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 空行補完でA4横向きの美しい余白バランスを維持
+            const minRows = 6;
+            for (let i = invoiceData.items.length; i < minRows; i++) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2.5 pl-2.5 pr-3 h-[34px]"></td>
+                    <td class="py-2.5 px-2"></td>
+                    <td class="py-2.5 px-2"></td>
+                    <td class="py-2.5 px-2"></td>
+                    <td class="py-2.5 pl-2 pr-2.5"></td>
+                `;
+                tbody.appendChild(tr);
+            }
+
+            // 割引計算
+            let discountAmount = 0;
+            const dRow = document.getElementById('prev-discount-row');
+            if (invoiceData.discount.enabled && Number(invoiceData.discount.value) > 0) {
+                if (invoiceData.discount.type === 'percent') {
+                    discountAmount = Math.round(subtotal * (Number(invoiceData.discount.value) / 100));
+                } else {
+                    discountAmount = Math.round(Number(invoiceData.discount.value));
+                }
+                const labelText = invoiceData.discount.label || '割引';
+                const suffix = invoiceData.discount.type === 'percent' ? ` (${invoiceData.discount.value}%)` : '';
+                document.getElementById('prev-discount-label').textContent = labelText + suffix;
+                document.getElementById('prev-discount-amount').textContent = '-' + formatYen(discountAmount);
+                dRow.classList.remove('hidden');
+            } else {
+                dRow.classList.add('hidden');
+            }
+
+            const afterDiscount = Math.max(0, subtotal - discountAmount);
+
+            // 源泉徴収税（割引後金額に対して計算）
+            let withholdingAmount = 0;
+            const whRow = document.getElementById('prev-withholding-row');
+            if (invoiceData.withholdingTax.mode === '10.21') {
+                withholdingAmount = Math.floor(afterDiscount * 0.1021);
+                document.getElementById('prev-withholding-label').textContent = '源泉徴収税 (10.21%)';
+                document.getElementById('prev-withholding-amount').textContent = '-' + formatYen(withholdingAmount);
+                whRow.classList.remove('hidden');
+            } else if (invoiceData.withholdingTax.mode === '20.42') {
+                withholdingAmount = Math.floor(afterDiscount * 0.2042);
+                document.getElementById('prev-withholding-label').textContent = '源泉徴収税 (20.42%)';
+                document.getElementById('prev-withholding-amount').textContent = '-' + formatYen(withholdingAmount);
+                whRow.classList.remove('hidden');
+            } else {
+                whRow.classList.add('hidden');
+            }
+
+            const grandTotal = Math.max(0, afterDiscount - withholdingAmount);
+
+            // 金額反映
+            document.getElementById('prev-subtotal').textContent = formatYen(subtotal);
+            document.getElementById('prev-total-amount').textContent = formatYen(grandTotal);
+            document.getElementById('prev-hero-total').textContent = formatYen(grandTotal);
+
+            // お支払方法・振込先
+            document.getElementById('prev-payment-method').textContent = invoiceData.paymentMethod || '';
+            const b = invoiceData.bank;
+            const bankDiv = document.getElementById('prev-bank-details');
+            if (b && (b.name || b.branch || b.accountNumber || b.accountHolder)) {
+                bankDiv.innerHTML = `
+                    <div>${escapeHtml(b.name)} ${escapeHtml(b.branch)}</div>
+                    <div class="num-tabular">${escapeHtml(b.accountType)} ${escapeHtml(b.accountNumber)}</div>
+                    <div>${escapeHtml(b.accountHolder)}</div>
+                `;
+            } else {
+                bankDiv.innerHTML = '';
+            }
+
+            // 備考欄
+            const notesWrapper = document.getElementById('prev-notes-wrapper');
+            if (invoiceData.notes && invoiceData.notes.trim()) {
+                notesWrapper.style.display = 'block';
+                document.getElementById('prev-notes').textContent = invoiceData.notes;
+            } else {
+                notesWrapper.style.display = 'none';
+            }
+        }
+
+        // ==========================================
+        // ズームコントロール & レスポンシブフィット
+        // ==========================================
+        function applyZoom(scale) {
+            currentZoom = Math.min(1.6, Math.max(0.35, scale));
+            const container = document.getElementById('preview-scale-container');
+            const a4W = 1122.5; // 297mm @96dpi
+            const a4H = 793.7;  // 210mm @96dpi
+            container.style.transform = `scale(${currentZoom})`;
+            container.style.marginBottom = `-${(1 - currentZoom) * a4H}px`;
+            if (currentZoom < 1) {
+                container.style.marginLeft = `-${((1 - currentZoom) * a4W) / 2}px`;
+                container.style.marginRight = `-${((1 - currentZoom) * a4W) / 2}px`;
+            } else {
+                container.style.marginLeft = '0px';
+                container.style.marginRight = '0px';
+            }
+            document.getElementById('zoom-level-text').textContent = `${Math.round(currentZoom * 100)}%`;
+        }
+
+        function updatePreviewScale() {
+            if (window.matchMedia('print').matches) return;
+            if (zoomMode === 'fit') {
+                const area = document.getElementById('preview-scroll-area');
+                if (!area || area.clientWidth === 0) return;
+                const a4W = 1122.5;
+                const availW = area.clientWidth - 36;
+                const scale = Math.min(1.15, Math.max(0.4, availW / a4W));
+                applyZoom(scale);
+            } else if (zoomMode === '100') {
+                applyZoom(1.0);
+            }
+        }
+
+        function setZoomMode(mode) {
+            zoomMode = mode;
+            const btnFit = document.getElementById('btn-zoom-fit');
+            const btn100 = document.getElementById('btn-zoom-100');
+            if (mode === 'fit') {
+                btnFit.className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-800 text-white transition';
+                btn100.className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+            } else if (mode === '100') {
+                btn100.className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-800 text-white transition';
+                btnFit.className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+            } else {
+                btnFit.className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+                btn100.className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+            }
+            updatePreviewScale();
+        }
+
+        function changeZoom(delta) {
+            zoomMode = 'custom';
+            document.getElementById('btn-zoom-fit').className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+            document.getElementById('btn-zoom-100').className = 'px-2.5 py-1 text-[10.5px] font-semibold rounded bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+            applyZoom(currentZoom + delta);
+        }
+
+        // ==========================================
+        // モバイルタブ切り替え
+        // ==========================================
+        function switchMobileTab(tab) {
+            const editor = document.getElementById('editor-panel');
+            const preview = document.getElementById('preview-wrapper');
+            const btnEdit = document.getElementById('tab-edit');
+            const btnPrev = document.getElementById('tab-preview');
+
+            if (tab === 'edit') {
+                editor.classList.remove('hidden');
+                preview.classList.add('hidden');
+                preview.classList.remove('flex');
+                btnEdit.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition';
+                btnPrev.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 transition';
+            } else {
+                editor.classList.add('hidden');
+                preview.classList.remove('hidden');
+                preview.classList.add('flex');
+                btnPrev.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition';
+                btnEdit.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 transition';
+                setTimeout(updatePreviewScale, 20);
+            }
+        }
+
+        // ==========================================
+        // PDF保存 / 印刷
+        // ==========================================
+        function printInvoice() {
+            const origTitle = document.title;
+            const safeName = `${invoiceData.titleJa}_${invoiceData.client.name || '宛先'}_${invoiceData.invoiceNumber}`.replace(/[\\/:*?"<>|]/g, '_');
+            document.title = safeName;
+            window.print();
+            setTimeout(() => { document.title = origTitle; }, 400);
+        }
+
+        // ==========================================
+        // JSON書き出し / 読み込み & リセット
+        // ==========================================
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(invoiceData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `invoice_${invoiceData.invoiceNumber || 'data'}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSONファイルを保存しました');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    invoiceData = Object.assign(JSON.parse(JSON.stringify(defaultData)), parsed);
+                    setTheme(invoiceData.theme || 'slate');
+                    setFont(invoiceData.font || 'noto-sans');
+                    syncInputsFromData();
+                    renderItemsEditor();
+                    renderPreview();
+                    saveToStorage();
+                    showToast('JSONデータを読み込みました');
+                } catch (err) {
+                    showToast('JSONの形式が正しくありません');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openResetModal() {
+            const m = document.getElementById('reset-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const m = document.getElementById('reset-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function confirmReset() {
+            localStorage.removeItem(STORAGE_KEY);
+            invoiceData = JSON.parse(JSON.stringify(defaultData));
+            setTheme(invoiceData.theme);
+            setFont(invoiceData.font);
+            syncInputsFromData();
+            renderItemsEditor();
+            renderPreview();
+            closeResetModal();
+            showToast('初期データにリセットしました');
+        }
+
+        // ==========================================
+        // 初期化
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            setTheme(invoiceData.theme || 'slate');
+            setFont(invoiceData.font || 'noto-sans');
+            syncInputsFromData();
+            bindFormEvents();
+            renderItemsEditor();
+            renderPreview();
+            if (window.lucide) lucide.createIcons();
+            updatePreviewScale();
+        });
+
+        window.addEventListener('resize', updatePreviewScale);
+    </script>
+</body>
+</html>
+```
